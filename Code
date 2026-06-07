@@ -1,0 +1,58 @@
+import matplotlib
+matplotlib.use('TkAgg')
+import matplotlib.pyplot as plt
+import time
+import numpy as np
+import pyfirmata
+import pandas as pd
+
+x = []
+y = []
+
+fig, ax = plt.subplots()
+dataset, = ax.plot(x, y)
+ax.set_xlabel('Time (s)')
+ax.set_ylabel('Signal (V)')
+ax.set_ylim(0, 1)
+
+print("Connecting to Arduino...")
+board = pyfirmata.Arduino('COM3')
+it = pyfirmata.util.Iterator(board)
+it.start()
+print("Connected!")
+
+pin = board.get_pin('a:0:i')
+time.sleep(3)
+
+print("Starting data collection...")
+starttime = time.time()
+
+try:
+    while True:
+        if time.time() > starttime + 1200:
+            break
+
+        reading = pin.read()
+        print(f"Reading: {reading}")
+
+        if reading is not None:
+            runtime = time.time() - starttime
+            x.append(runtime)
+            y.append(reading)
+            dataset.set_xdata(x)
+            dataset.set_ydata(y)
+            ax.set_xlim(0, max(x) + 1)
+
+        plt.pause(0.1)
+
+except KeyboardInterrupt:
+    print("Run stopped by user")
+
+finally:
+    board.exit()
+    if len(x) > 0:
+        dataframe = pd.DataFrame(np.transpose([x, y]), columns=['Time (s)', 'Signal'])
+        dataframe.to_csv('GC-spectrometer.csv')
+        print("Data saved to GC-spectrometer.csv")
+    else:
+        print("No data collected")
